@@ -89,9 +89,8 @@ export function ZoomPane({
     pointers.current.set(e.pointerId, now);
   }
 
-  function up(e: PointerEvent<HTMLDivElement>, picked: boolean) {
-    if (!pointers.current.delete(e.pointerId)) return;
-    if (picked && pointers.current.size === 0 && !moved.current) onPick();
+  function up(e: PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(e.pointerId);
   }
 
   return (
@@ -101,8 +100,13 @@ export function ZoomPane({
       aria-label={label}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={(e) => up(e, true)}
-      onPointerCancel={(e) => up(e, false)}
+      onPointerUp={up}
+      onPointerCancel={up}
+      // Choosing happens on the click, not on lifting the finger: the browser sends its click
+      // after the finger lifts, and it would otherwise land on whatever screen comes next.
+      onClick={() => {
+        if (!moved.current) onPick();
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
