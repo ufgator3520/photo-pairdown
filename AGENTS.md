@@ -37,9 +37,15 @@ use the editor.
   `import.meta.env.BASE_URL` or is relative. Why: forks are served from `/<repo-name>/`.
 - Photos come only from a file input; metadata is read with `exifr`, imported with
   `await import()` inside the function that uses it. Why: keep it out of prerender.
-- File and metadata logic lives in `src/lib/probe/`; `photo-meta.ts` stays free of browser APIs
-  so it is unit-tested in `src/test/`. Why: the screen stays thin and the parsing rules stay
-  checkable.
+- Picking and timeline rules live in `src/lib/keeper/` (`game.ts`, `timeline.ts`) and the test
+  page's metadata rules in `src/lib/probe/photo-meta.ts`; these stay free of browser APIs and are
+  unit-tested in `src/test/`. Why: the screens stay thin and the rules stay checkable.
+- The app is the single route `/`; other screens (the photo test included) are views inside it.
+  Why: a second prerendered route failed with a redirect loop, and GitHub Pages serves only
+  prerendered files.
+- Lists show the small copies made in `src/lib/keeper/load.ts`; only the two compared photos use
+  the full files. Why: a dozen 10 MB photos decoded at once can crash a phone browser.
+- A session is held in memory only; nothing is stored. Why: no persistence has been asked for.
 - Installability is manifest-only (`public/manifest.webmanifest`); no service worker.
   Why: offline use has not been asked for.
 - No analytics, remote fonts or third-party requests. Why: nothing about the user's photos

@@ -1,19 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
-import { photosSearchUrl } from "@/lib/probe/photo-meta";
-import { readPhoto, type PhotoResult, type Source } from "@/lib/probe/read-photo";
-import { buildReport, bytes, when } from "@/lib/probe/report";
+import { PhotoTest } from "@/components/keeper/PhotoTest";
+import { NO_ZOOM, ZoomPane, type View } from "@/components/keeper/ZoomPane";
+import { choose, start, type Choice, type Game } from "@/lib/keeper/game";
+import { loadShots, releaseShots, type Shot } from "@/lib/keeper/load";
+import { formatTaken, fromNewest, instruction, ordinal } from "@/lib/keeper/timeline";
 
 const DESCRIPTION =
-  "Test page: pick photos and see what each file reveals, and whether anything links back to Google Photos.";
+  "Pick a few near-duplicate photos, tap the better one of each pair, and get a short list of the ones to delete.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Keeper · photo test" },
+      { title: "Keeper · keep the best shot" },
       { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: "Keeper · photo test" },
+      { property: "og:title", content: "Keeper · keep the best shot" },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -22,286 +24,322 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="border-t border-border py-6">
-      <h2 className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-        {title}
-      </h2>
-      <div className="mt-4 space-y-4">{children}</div>
-    </section>
-  );
-}
+type Stage = "test" | "start" | "loading" | "compare" | "review" | "done";
 
-function Row({ label, value, tone }: { label: string; value: ReactNode; tone?: "ok" | "bad" }) {
-  const color =
-    tone === "ok" ? "text-success" : tone === "bad" ? "text-destructive" : "text-foreground";
-  return (
-    <tr className="border-b border-border last:border-0">
-      <th
-        scope="row"
-        className="py-3 pr-4 text-left align-baseline text-sm font-normal text-muted-foreground"
-      >
-        {label}
-      </th>
-      <td className={`py-3 text-right align-baseline font-mono text-sm break-all ${color}`}>
-        {value}
-      </td>
-    </tr>
-  );
-}
-
-function PickButton({
+function Action({
   children,
-  accept,
+  onClick,
   quiet,
-  disabled,
-  onPick,
 }: {
   children: ReactNode;
-  accept: string;
+  onClick: () => void;
   quiet?: boolean;
-  disabled: boolean;
-  onPick: (e: ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <label
-      className={`flex h-12 w-full cursor-pointer items-center justify-center rounded-lg px-4 text-sm font-medium focus-within:ring-3 focus-within:ring-ring ${
+    <button
+      type="button"
+      onClick={onClick}
+      className={`h-12 w-full rounded-lg px-4 text-sm font-medium ${
         quiet ? "bg-secondary text-secondary-foreground" : "bg-primary text-primary-foreground"
-      } ${disabled ? "opacity-40" : ""}`}
+      }`}
     >
       {children}
-      <input
-        type="file"
-        accept={accept}
-        multiple
-        className="sr-only"
-        disabled={disabled}
-        onChange={onPick}
-      />
-    </label>
+    </button>
   );
 }
 
-function Details({ summary, children }: { summary: string; children: ReactNode }) {
-  return (
-    <details className="rounded-lg bg-card px-4 py-3 text-sm">
-      <summary className="text-muted-foreground">{summary}</summary>
-      <div className="mt-2 font-mono text-xs break-all">{children}</div>
-    </details>
-  );
-}
-
-function Photo({ result, index }: { result: PhotoResult; index: number }) {
-  const [thumbOk, setThumbOk] = useState(true);
-  const m = result.meta;
-  return (
-    <article className="space-y-3" aria-label={`Photo ${index + 1}`}>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-        {thumbOk ? (
-          <img
-            src={result.thumb}
-            alt=""
-            onError={() => setThumbOk(false)}
-            className="size-14 rounded-md object-cover"
-          />
-        ) : (
-          <div className="grid size-14 place-items-center rounded-md bg-secondary text-[10px] text-muted-foreground">
-            no preview
-          </div>
-        )}
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{result.name}</p>
-          <p className="text-xs text-muted-foreground">Picked with the {result.source}</p>
-        </div>
-      </div>
-
-      <table className="w-full rounded-lg bg-card">
-        <tbody className="[&_td]:pr-4 [&_th]:pl-4">
-          <Row label="File name" value={result.name} />
-          <Row label="Size" value={bytes(result.size)} />
-          <Row label="MIME type" value={result.type || "(empty)"} />
-          <Row label="Last modified" value={when(result.lastModified)} />
-          <Row label="Date taken" value={m?.dateTaken ?? "not in file"} />
-          <Row label="Camera" value={m?.camera ?? "not in file"} />
-          <Row
-            label="GPS"
-            value={m?.gps ? `${m.gps.lat.toFixed(5)}, ${m.gps.lon.toFixed(5)}` : "not in file"}
-          />
-          <Row
-            label="Google Photos link in file"
-            value={m && m.links.length > 0 ? m.links.map((t) => t.value).join(" ") : "none"}
-            tone={m && m.links.length > 0 ? "ok" : "bad"}
-          />
-          <Row
-            label="Other identifying tags"
-            value={
-              m && m.identifiers.length > 0
-                ? m.identifiers.map((t) => `${t.name}: ${t.value}`).join(" · ")
-                : "none"
-            }
-          />
-        </tbody>
-      </table>
-
-      {result.error && (
-        <p className="text-sm text-destructive">Photo details could not be read: {result.error}</p>
-      )}
-
-      <a
-        href={photosSearchUrl(result.name)}
-        target="_blank"
-        rel="noreferrer"
-        className="block rounded-lg bg-card px-4 py-3 text-sm underline underline-offset-4"
-      >
-        Try: search Google Photos for this file name
-      </a>
-
-      <Details summary="Raw File object">
-        <ul className="space-y-1">
-          {Object.entries(result.raw).map(([k, v]) => (
-            <li key={k}>
-              {k}: {v || "(empty)"}
-            </li>
-          ))}
-        </ul>
-      </Details>
-      {m && m.tags.length > 0 && (
-        <Details summary={`All ${m.tags.length} tags read from the photo`}>
-          <ul className="space-y-1">
-            {m.tags.map((t) => (
-              <li key={`${t.group}.${t.name}`}>
-                {t.group}.{t.name}: {t.value}
-              </li>
-            ))}
-          </ul>
-        </Details>
-      )}
-    </article>
-  );
+function Page({ children }: { children: ReactNode }) {
+  return <main className="mx-auto min-h-dvh max-w-xl px-5 pt-10 pb-10">{children}</main>;
 }
 
 function Index() {
-  const [results, setResults] = useState<PhotoResult[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState<"yes" | "manual" | null>(null);
-  const live = useRef<PhotoResult[]>([]);
-  live.current = results;
+  const [stage, setStage] = useState<Stage>("start");
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [history, setHistory] = useState<Game[]>([]);
+  const [keep, setKeep] = useState<boolean[]>([]);
+  const [views, setViews] = useState<[View, View]>([NO_ZOOM, NO_ZOOM]);
+  const [together, setTogether] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const live = useRef<Shot[]>([]);
+  live.current = shots;
 
-  useEffect(() => () => live.current.forEach((r) => URL.revokeObjectURL(r.thumb)), []);
+  useEffect(() => () => releaseShots(live.current), []);
 
-  const pick = (source: Source) => async (e: ChangeEvent<HTMLInputElement>) => {
+  async function pick(e: ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
     const files = Array.from(input.files ?? []);
-    if (files.length === 0) return;
-    console.log("Keeper: input value", input.value, "files", input.files);
-    setBusy(true);
-    setCopied(null);
-    results.forEach((r) => URL.revokeObjectURL(r.thumb));
-    const next: PhotoResult[] = [];
-    for (const [i, file] of files.entries()) next.push(await readPhoto(file, source, i));
-    setResults(next);
-    setBusy(false);
     input.value = ""; // so the same photos can be picked again
-  };
-
-  const report = buildReport(results, typeof navigator === "undefined" ? "" : navigator.userAgent);
-
-  async function copy() {
+    if (files.length === 0) return;
+    if (files.length < 2) {
+      setNotice("Pick at least two photos to compare.");
+      return;
+    }
+    setNotice(null);
+    setStage("loading");
     try {
-      await navigator.clipboard.writeText(report);
-      setCopied("yes");
+      const next = await loadShots(files);
+      releaseShots(shots);
+      setShots(next);
+      setHistory([start(next.length)]);
+      setViews([NO_ZOOM, NO_ZOOM]);
+      setStage("compare");
     } catch {
-      setCopied("manual");
+      setNotice("Those photos could not be opened. Please try again.");
+      setStage("start");
     }
   }
 
-  const withLink = results.filter((r) => (r.meta?.links.length ?? 0) > 0).length;
+  function reset() {
+    releaseShots(shots);
+    setShots([]);
+    setHistory([]);
+    setStage("start");
+  }
 
-  return (
-    <main className="mx-auto min-h-screen max-w-xl px-5 pt-10 pb-16">
-      <header className="pb-8">
-        <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-          Keeper · photo test
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-balance">
-          What does a picked photo tell us?
-        </h1>
-        <p className="mt-3 text-base text-muted-foreground">
-          Pick a few photos from Google Photos. Everything stays on this device.
-        </p>
-      </header>
+  const game = history.at(-1);
 
-      <Section title="Pick photos">
-        <PickButton accept="image/*" disabled={busy} onPick={pick("photo picker")}>
-          Choose photos
-        </PickButton>
-        <PickButton
-          accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.gif,.dng"
-          quiet
-          disabled={busy}
-          onPick={pick("file browser")}
-        >
-          Choose with the file browser instead
-        </PickButton>
-        <p className="text-sm text-muted-foreground">
-          The two ways can hand over different file names and details, so try the same photo with
-          both.
-        </p>
-        {busy && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Reading photos…
+  function decide(choice: Choice) {
+    if (!game) return;
+    const next = choose(game, choice);
+    setHistory([...history, next]);
+    if (next.done) {
+      setKeep(shots.map((_, i) => next.keepers.includes(i)));
+      setStage("review");
+    }
+  }
+
+  function undo() {
+    if (history.length > 1) setHistory(history.slice(0, -1));
+    setStage("compare");
+  }
+
+  const zoom = (slot: 0 | 1) => (update: (v: View) => View) =>
+    setViews(([a, b]) => {
+      if (together) {
+        const v = update(a);
+        return [v, v];
+      }
+      return slot === 0 ? [update(a), b] : [a, update(b)];
+    });
+
+  if (stage === "test") return <PhotoTest onBack={() => setStage("start")} />;
+
+  if (stage === "start" || stage === "loading") {
+    return (
+      <Page>
+        <div className="flex min-h-[70dvh] flex-col justify-center">
+          <h1 className="text-4xl font-semibold tracking-tight">Keeper</h1>
+          <p className="mt-3 text-base text-balance text-muted-foreground">
+            Pick a few photos of the same moment. Tap the better one of each pair. Keep the best.
           </p>
-        )}
-      </Section>
-
-      {results.length > 0 && (
-        <>
-          <Section title="Can we link back?">
-            {withLink > 0 ? (
-              <p className="text-base leading-snug text-success">
-                {withLink} of {results.length} files carry a Google Photos link.
+          <div className="mt-10 space-y-4">
+            {stage === "loading" ? (
+              <p
+                role="status"
+                className="grid h-12 place-items-center text-sm text-muted-foreground"
+              >
+                Opening photos…
               </p>
             ) : (
-              <p className="text-base leading-snug">
-                No file carries a Google Photos link. Tap “search Google Photos for this file name”
-                under a photo to see whether the name alone finds it.
+              <label className="flex h-12 w-full cursor-pointer items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground focus-within:ring-3 focus-within:ring-ring">
+                Choose photos
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={(e) => void pick(e)}
+                />
+              </label>
+            )}
+            {notice && (
+              <p role="alert" className="text-sm text-destructive">
+                {notice}
               </p>
             )}
-          </Section>
-
-          <Section title={`${results.length} ${results.length === 1 ? "file" : "files"}`}>
-            <div className="space-y-10">
-              {results.map((r, i) => (
-                <Photo key={r.id} result={r} index={i} />
-              ))}
-            </div>
-          </Section>
-
-          <Section title="Report">
-            <button
-              type="button"
-              onClick={() => void copy()}
-              className="h-12 w-full rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
-            >
-              {copied === "yes" ? "Copied" : "Copy report"}
-            </button>
             <p className="text-sm text-muted-foreground">
-              The report includes file names and tags. Location is given only as present or absent.
+              Your photos stay on this device. Keeper never deletes anything.
             </p>
-            {copied === "manual" && (
-              <textarea
-                readOnly
-                value={report}
-                aria-label="Report text"
-                rows={12}
-                onFocus={(e) => e.currentTarget.select()}
-                className="w-full rounded-lg border border-border bg-card p-3 font-mono text-xs"
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setStage("test")}
+          className="text-xs text-muted-foreground underline underline-offset-4"
+        >
+          Photo test page
+        </button>
+      </Page>
+    );
+  }
+
+  const left = game ? shots[game.left] : undefined;
+  const right = game ? shots[game.right] : undefined;
+
+  if (stage === "compare" && game && left && right) {
+    // Wide photos sit one above the other on an upright phone so each stays as large as possible.
+    const stacked = left.landscape && right.landscape;
+    return (
+      <main className="mx-auto flex h-dvh max-w-3xl flex-col gap-3 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center text-sm">
+          <button
+            type="button"
+            onClick={history.length > 1 ? undo : reset}
+            className="h-10 justify-self-start px-2 text-muted-foreground"
+          >
+            {history.length > 1 ? "Undo" : "Cancel"}
+          </button>
+          <p className="text-muted-foreground" aria-live="polite">
+            {game.next - 1} of {game.count - 1}
+          </p>
+          <button
+            type="button"
+            aria-pressed={together}
+            onClick={() => {
+              setTogether(!together);
+              setViews(([a]) => [a, a]);
+            }}
+            className={`h-10 justify-self-end px-2 ${together ? "text-foreground" : "text-muted-foreground"}`}
+          >
+            Zoom together: {together ? "on" : "off"}
+          </button>
+        </div>
+        <div
+          className={`flex min-h-0 flex-1 gap-2 ${stacked ? "flex-col landscape:flex-row" : ""}`}
+        >
+          <ZoomPane
+            key={left.url}
+            src={left.url}
+            label="Choose the first photo"
+            view={views[0]}
+            onView={zoom(0)}
+            onPick={() => decide("left")}
+          />
+          <ZoomPane
+            key={right.url}
+            src={right.url}
+            label="Choose the second photo"
+            view={views[1]}
+            onView={zoom(1)}
+            onPick={() => decide("right")}
+          />
+        </div>
+        <p className="text-center text-sm text-muted-foreground">
+          Tap the better photo. Pinch to zoom.
+        </p>
+        <Action quiet onClick={() => decide("both")}>
+          Keep both
+        </Action>
+      </main>
+    );
+  }
+
+  const newestFirst = shots.map((_, i) => i).reverse();
+  const kept = keep.filter(Boolean).length;
+
+  if (stage === "review") {
+    return (
+      <Page>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Keeping {kept} of {shots.length}
+        </h1>
+        <p className="mt-3 text-base text-muted-foreground">
+          Tap a photo to change it. Nothing is final until you confirm.
+        </p>
+        <ul className="mt-6 grid grid-cols-2 gap-2">
+          {newestFirst.map((i) => {
+            const on = keep[i] ?? false;
+            return (
+              <li key={i}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${ordinal(fromNewest(i, shots.length))} photo`}
+                  onClick={() => setKeep(keep.map((k, j) => (j === i ? !k : k)))}
+                  className="relative block w-full overflow-hidden rounded-lg bg-card"
+                >
+                  <img
+                    src={shots[i]?.thumb}
+                    alt=""
+                    className={`aspect-square w-full object-cover ${on ? "" : "opacity-30"}`}
+                  />
+                  <span
+                    className={`absolute bottom-2 left-2 rounded-md px-2 py-1 text-xs font-medium ${
+                      on
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-background text-muted-foreground"
+                    }`}
+                  >
+                    {on ? "Keep" : "Remove"}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-6 space-y-2">
+          <Action onClick={() => setStage("done")}>Confirm</Action>
+          <Action quiet onClick={undo}>
+            Back to comparing
+          </Action>
+        </div>
+      </Page>
+    );
+  }
+
+  const day = formatTaken(shots.at(-1)?.taken ?? null)?.date;
+  return (
+    <Page>
+      <h1 className="text-3xl font-semibold tracking-tight text-balance">{instruction(keep)}</h1>
+      <p className="mt-3 text-base text-muted-foreground">
+        Counted from the newest, the way Google Photos shows them{day ? `. Taken ${day}.` : "."}
+      </p>
+      <ol className="mt-6 divide-y divide-border rounded-lg bg-card px-4">
+        {newestFirst.map((i) => {
+          const on = keep[i] ?? false;
+          const time = formatTaken(shots[i]?.taken ?? null)?.time;
+          return (
+            <li
+              key={i}
+              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-3"
+            >
+              <img
+                src={shots[i]?.thumb}
+                alt=""
+                className={`size-16 rounded-md object-cover ${on ? "opacity-40" : ""}`}
               />
-            )}
-          </Section>
-        </>
-      )}
-    </main>
+              <div className="min-w-0">
+                <p className="text-base font-medium">{ordinal(fromNewest(i, shots.length))}</p>
+                <p className="font-mono text-xs text-muted-foreground">{time ?? "time unknown"}</p>
+              </div>
+              <p
+                className={`text-sm font-medium ${on ? "text-muted-foreground" : "text-destructive"}`}
+              >
+                {on ? "Keep" : "Delete"}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-4 text-sm text-muted-foreground">
+        Keeper has not deleted anything. Delete these in Google Photos yourself.
+      </p>
+      <div className="mt-6 space-y-2">
+        <a
+          href="https://photos.google.com/"
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+        >
+          Open Google Photos
+        </a>
+        <Action quiet onClick={() => setStage("review")}>
+          Change choices
+        </Action>
+        <Action quiet onClick={reset}>
+          New batch
+        </Action>
+      </div>
+    </Page>
   );
 }

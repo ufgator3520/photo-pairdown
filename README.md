@@ -7,44 +7,36 @@ on Android Chrome.
 - **No account.** No Google sign-in, no API keys, no backend. Fork it and host it yourself.
 - **Simple.** You choose a handful of photos of the same moment; that batch is the group.
 
-## Status: photo test page
-
-The app is being built in steps. Right now it is a small test page that answers one question on
-a real phone before the rest is built: **does a photo picked from Google Photos carry anything
-that links back to the original?**
-
-Pick photos and, for each file, the page shows:
-
-- file name, size, MIME type and last-modified date
-- date taken, camera and GPS position, when the photo holds them
-- whether any tag inside the file is a Google Photos link, and any other identifying tags
-- every property the browser exposes on the file, and every tag that was read (also logged to
-  the browser console)
-- a link that searches Google Photos for the file name, to try by hand
-
-There are two pick buttons, because Android can hand over different file names and details
-depending on the picker: **Choose photos** opens the photo picker, **Choose with the file
-browser instead** opens the file browser.
-
-**Copy report** puts the results on your clipboard as plain text. It includes file names and
-tags; location is given only as present or absent.
-
-### Planned (not built yet)
-
-- Two photos side by side: tap the winner, the winner faces the next photo. More than one keeper
-  is allowed.
-- A final review and confirm; nothing counts as rejected before that.
-- The rejected photos as a list: Google Photos links if the test shows they are possible,
-  otherwise thumbnails and file names so you can find and delete them yourself.
-
-The app never changes or deletes your photos.
-
 ## How to use it
 
 1. Open the app in Chrome on Android. To install it, open Chrome's menu and choose
    **Add to Home screen** → **Install**.
-2. Tap **Choose photos** and pick a few photos.
-3. Read the results, then **Copy report** if you want to share them.
+2. Tap **Choose photos** and pick 2 or more photos of the same moment, straight from Google
+   Photos. The batch you pick is the group; there is no automatic grouping.
+3. Two photos face each other, oldest first. **Tap the better one**: it stays and meets the next
+   photo. **Keep both** when you cannot choose. **Undo** steps back. Pinch to zoom; with **Zoom
+   together** on, both photos zoom and move as one.
+4. Review: every photo is marked Keep or Remove. Tap a photo to change it, then **Confirm**.
+   Nothing counts as rejected before this.
+5. The last screen tells you what to delete, for example **"Keep the 3rd. Delete the 1st, 2nd
+   and 4th."** Photos are counted from the newest, the way Google Photos shows a moment, and
+   each one is listed with its thumbnail and the time it was taken. Open Google Photos and
+   delete them yourself.
+
+Keeper never changes or deletes your photos, and it stores nothing: closing the page ends the
+session.
+
+### Why there are no links to Google Photos
+
+A photo handed over by Android's picker carries nothing that points back to Google Photos: the
+file name is replaced, the modified date is the moment you picked it, and the location is
+removed. Only the date taken and the camera survive. That is why Keeper names photos by their
+place in the timeline instead. If you pick only some photos of a moment, count among the ones
+you picked, using the times shown.
+
+The **Photo test page** (linked at the bottom of the start screen) shows what your
+own phone hands over: file name, size, type, dates, camera, GPS, every tag in the file and the
+raw file properties, with a **Copy report** button.
 
 ## Host your own copy on GitHub Pages
 
@@ -72,14 +64,15 @@ hosted; any static host works.
 
 ## How it works
 
-- **Photo details:** [exifr](https://github.com/MikeKovarik/exifr) reads EXIF, GPS, XMP and IPTC
-  tags from the picked file, in the browser.
-- **Code:** `src/lib/probe/` holds the reading and report logic, `src/routes/index.tsx` the
-  screen.
+- **Order:** [exifr](https://github.com/MikeKovarik/exifr) reads the date taken from each
+  photo, in the browser, and photos are sorted by it.
+- **Code:** `src/lib/keeper/` holds the picking and timeline rules, `src/routes/index.tsx` the
+  screens, `src/components/keeper/ZoomPane.tsx` the zoomable photo, and `src/lib/probe/` with
+  `src/components/keeper/PhotoTest.tsx` the test page.
 
 ## Limits to know about
 
 - Tested target is Chrome on Android. Other browsers may work but are not the goal.
-- HEIC photos usually cannot be previewed by Chrome; their details are still read.
-- Android's photo picker may remove the location from photos before the app sees them.
+- HEIC photos usually cannot be shown by Chrome.
+- Photos with no date taken are placed last, in the order they were picked.
 - The installed app needs a connection to open: it does not work offline yet.
