@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
-import { photosSearchUrl } from "@/lib/probe/photo-meta";
+import { googlePhotosSearch } from "@/lib/keeper/timeline";
 import { readPhoto, type PhotoResult, type Source } from "@/lib/probe/read-photo";
 import { buildReport, bytes, when } from "@/lib/probe/report";
 
@@ -77,6 +77,7 @@ function Details({ summary, children }: { summary: string; children: ReactNode }
 function Photo({ result, index }: { result: PhotoResult; index: number }) {
   const [thumbOk, setThumbOk] = useState(true);
   const m = result.meta;
+  const dateSearch = googlePhotosSearch(m?.dateTaken ?? null);
   return (
     <article className="space-y-3" aria-label={`Photo ${index + 1}`}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
@@ -130,14 +131,16 @@ function Photo({ result, index }: { result: PhotoResult; index: number }) {
         <p className="text-sm text-destructive">Photo details could not be read: {result.error}</p>
       )}
 
-      <a
-        href={photosSearchUrl(result.name)}
-        target="_blank"
-        rel="noreferrer"
-        className="block rounded-lg bg-card px-4 py-3 text-sm underline underline-offset-4"
-      >
-        Try: search Google Photos for this file name
-      </a>
+      {dateSearch && (
+        <a
+          href={dateSearch.url}
+          target="_blank"
+          rel="noreferrer"
+          className="block rounded-lg bg-card px-4 py-3 text-sm underline underline-offset-4"
+        >
+          Find {dateSearch.query} in Google Photos
+        </a>
+      )}
 
       <Details summary="Raw File object">
         <ul className="space-y-1">
@@ -253,8 +256,8 @@ export function PhotoTest({ onBack }: { onBack: () => void }) {
               </p>
             ) : (
               <p className="text-base leading-snug">
-                No file carries a Google Photos link. Tap “search Google Photos for this file name”
-                under a photo to see whether the name alone finds it.
+                No file carries a Google Photos link. Use the date-search link under a photo to find
+                that day; phone tests showed that the file name alone does not find it.
               </p>
             )}
           </Section>

@@ -21,8 +21,9 @@ on Android Chrome.
    Nothing counts as rejected before this.
 5. The last screen tells you what to delete, for example **"Keep the 3rd. Delete the 1st, 2nd
    and 4th."** Photos are counted from the newest, the way Google Photos shows a moment, and
-   each one is listed with its thumbnail and the time it was taken. Open Google Photos and
-   delete them yourself.
+   each one is listed with its thumbnail and the time it was taken. Tap **Find … in Google
+   Photos** to search for the batch's date, then long-press the first photo marked Delete, tap
+   the others and delete them yourself.
 
 Keeper never changes or deletes your photos, and it stores nothing: closing the page ends the
 session.
@@ -41,12 +42,12 @@ The photos are handed over on your phone; nothing is uploaded. Two things to kno
   installed it before this feature existed, remove it from the home screen and install it again.
 - It does not work in a Lovable preview link, only on a hosted copy such as GitHub Pages.
 
-**Testing the return to Google Photos.** Sharing does not delete anything, so you still go back
-to Google Photos to delete. What is not known yet is whether Google Photos keeps your batch
-selected. To find out: share 3 or 4 photos to Keeper, finish and confirm, then press Android's
-**Back** button (or switch apps) to return to Google Photos, and note whether the photos are
-still ticked and whether you land on the same moment. If they are still ticked, untick the
-keepers and delete the rest; if not, use the positions and times on Keeper's last screen.
+**Returning to Google Photos.** Keeper cannot restore or change your original Google Photos
+selection. On the last screen, **Find … in Google Photos** opens a search for the batch's date
+in Chrome instead of dropping you at the top of the home page. Match the positions and times on
+Keeper's last screen, long-press the first photo marked Delete, tap the others, then delete them.
+If you instead press Android's **Back** button or switch apps, Google Photos may or may not still
+have the batch selected; Keeper does not rely on that.
 
 ### Why there are no links to Google Photos
 

@@ -7,7 +7,13 @@ import { choose, start, type Choice, type Game } from "@/lib/keeper/game";
 import { loadShots, releaseShots, type Shot } from "@/lib/keeper/load";
 import { registerShareWorker } from "@/lib/pwa/register";
 import { openedByShare, takeSharedPhotos } from "@/lib/pwa/shared-photos";
-import { formatTaken, fromNewest, instruction, ordinal } from "@/lib/keeper/timeline";
+import {
+  formatTaken,
+  fromNewest,
+  googlePhotosSearch,
+  instruction,
+  ordinal,
+} from "@/lib/keeper/timeline";
 
 const DESCRIPTION =
   "Pick a few near-duplicate photos, tap the better one of each pair, and get a short list of the ones to delete.";
@@ -304,13 +310,38 @@ function Index() {
     );
   }
 
-  const day = formatTaken(shots.at(-1)?.taken ?? null)?.date;
+  const newest = shots.at(-1);
+  const day = formatTaken(newest?.taken ?? null)?.date;
+  const photoSearch = googlePhotosSearch(newest?.taken ?? null);
   return (
     <Page>
       <h1 className="text-3xl font-semibold tracking-tight text-balance">{instruction(keep)}</h1>
       <p className="mt-3 text-base text-muted-foreground">
         Counted from the newest, the way Google Photos shows them{day ? `. Taken ${day}.` : "."}
       </p>
+      <div className="mt-6">
+        {photoSearch ? (
+          <>
+            <a
+              href={photoSearch.url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-center text-sm font-medium text-primary-foreground"
+            >
+              Find {day} in Google Photos
+            </a>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Opens photos from that date in Chrome. Long-press the first photo marked Delete
+              below, tap the others, then tap Delete.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            These photos have no readable date. Open Google Photos yourself and match the
+            thumbnails below.
+          </p>
+        )}
+      </div>
       <ol className="mt-6 divide-y divide-border rounded-lg bg-card px-4">
         {newestFirst.map((i) => {
           const on = keep[i] ?? false;
@@ -342,14 +373,6 @@ function Index() {
         Keeper has not deleted anything. Delete these in Google Photos yourself.
       </p>
       <div className="mt-6 space-y-2">
-        <a
-          href="https://photos.google.com/"
-          target="_blank"
-          rel="noreferrer"
-          className="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
-        >
-          Open Google Photos
-        </a>
         <Action quiet onClick={() => setStage("review")}>
           Change choices
         </Action>

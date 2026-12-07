@@ -46,6 +46,22 @@ export function instruction(keep: boolean[]): string {
   return `Keep the ${list(kept)}. Delete the ${list(dropped)}.`;
 }
 
+/** A Google Photos date search gets the user back to this batch's day, not its home screen. */
+export function googlePhotosSearch(taken: string | null): { query: string; url: string } | null {
+  const m = taken?.match(/^(\d{4}):(\d{2}):(\d{2}) /);
+  if (!m) return null;
+  const query = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).toLocaleDateString(
+    "en-US",
+    {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    },
+  );
+  return { query, url: `https://photos.google.com/search/${encodeURIComponent(query)}` };
+}
+
 /** "2026:11:28 16:50:08.123" → a readable date and the time to the second. */
 export function formatTaken(taken: string | null): { date: string; time: string } | null {
   const m = taken?.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}:\d{2})/);

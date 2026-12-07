@@ -88,8 +88,3 @@ export function summarize(segments: Segments): PhotoMeta {
     tags,
   };
 }
-
-/** Google Photos can search by file name; whether it finds the photo is what the test checks. */
-export function photosSearchUrl(fileName: string): string {
-  return `https://photos.google.com/search/${encodeURIComponent(fileName)}`;
-}

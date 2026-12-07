@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { choose, start } from "@/lib/keeper/game";
-import { formatTaken, instruction, ordinal, sortByTaken } from "@/lib/keeper/timeline";
+import {
+  formatTaken,
+  googlePhotosSearch,
+  instruction,
+  ordinal,
+  sortByTaken,
+} from "@/lib/keeper/timeline";
 
 describe("picking", () => {
   it("keeps the tapped photo in place to face the next one", () => {
@@ -72,5 +78,17 @@ describe("timeline order", () => {
   it("shows the time taken to the second", () => {
     expect(formatTaken("2026:11:28 16:50:08.12")?.time).toBe("16:50:08");
     expect(formatTaken(null)).toBeNull();
+  });
+
+  it("links to a Google Photos search for the batch's exact date", () => {
+    expect(googlePhotosSearch("2026:11:28 16:50:08.12")).toEqual({
+      query: "November 28, 2026",
+      url: "https://photos.google.com/search/November%2028%2C%202026",
+    });
+  });
+
+  it("does not invent a Google Photos search when the date is missing", () => {
+    expect(googlePhotosSearch(null)).toBeNull();
+    expect(googlePhotosSearch("not a date")).toBeNull();
   });
 });

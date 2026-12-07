@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { photosSearchUrl, summarize } from "@/lib/probe/photo-meta";
+import { summarize } from "@/lib/probe/photo-meta";
 
 describe("photo metadata", () => {
   it("reads date taken, camera and location", () => {
@@ -34,11 +34,5 @@ describe("photo metadata", () => {
     });
     expect(meta.links.map((t) => t.name)).toEqual(["Source"]);
     expect(meta.identifiers.map((t) => t.name)).toEqual(["ImageUniqueID"]);
-  });
-
-  it("builds a Google Photos search address from the file name", () => {
-    expect(photosSearchUrl("PXL 2024#1.jpg")).toBe(
-      "https://photos.google.com/search/PXL%202024%231.jpg",
-    );
   });
 });
