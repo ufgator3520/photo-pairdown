@@ -9,8 +9,15 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// BASE_PATH lets a fork serve the app from a sub-folder (GitHub Pages: "/<repo-name>/").
+const base = process.env["BASE_PATH"] ?? "/";
+
 export default defineConfig({
+  vite: { base },
   tanstackStart: {
+    // The app is one static page with no server work, so it is prerendered to plain HTML.
+    pages: [{ path: "/" }],
+    prerender: { enabled: true, autoStaticPathsDiscovery: false },
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
