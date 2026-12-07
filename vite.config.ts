@@ -36,6 +36,11 @@ export default defineConfig({
       }),
     ],
   },
+  // Lovable pins these folders in its own builds. Pin them outside it too: otherwise Nitro
+  // writes the prerendered home page to .output/public, while GitHub Pages uploads dist/client.
+  nitro: {
+    output: { dir: "dist", publicDir: "dist/client", serverDir: "dist/server" },
+  },
   tanstackStart: {
     // The app is one static page with no server work, so it is prerendered to plain HTML.
     pages: [{ path: "/" }],
