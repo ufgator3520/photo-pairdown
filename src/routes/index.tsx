@@ -5,6 +5,8 @@ import { PhotoTest } from "@/components/keeper/PhotoTest";
 import { NO_ZOOM, ZoomPane, type View } from "@/components/keeper/ZoomPane";
 import { choose, start, type Choice, type Game } from "@/lib/keeper/game";
 import { loadShots, releaseShots, type Shot } from "@/lib/keeper/load";
+import { registerShareWorker } from "@/lib/pwa/register";
+import { openedByShare, takeSharedPhotos } from "@/lib/pwa/shared-photos";
 import { formatTaken, fromNewest, instruction, ordinal } from "@/lib/keeper/timeline";
 
 const DESCRIPTION =
@@ -65,20 +67,17 @@ function Index() {
 
   useEffect(() => () => releaseShots(live.current), []);
 
-  async function pick(e: ChangeEvent<HTMLInputElement>) {
-    const input = e.currentTarget;
-    const files = Array.from(input.files ?? []);
-    input.value = ""; // so the same photos can be picked again
-    if (files.length === 0) return;
+  async function open(files: File[]) {
     if (files.length < 2) {
       setNotice("Pick at least two photos to compare.");
+      setStage("start");
       return;
     }
     setNotice(null);
     setStage("loading");
     try {
       const next = await loadShots(files);
-      releaseShots(shots);
+      releaseShots(live.current);
       setShots(next);
       setHistory([start(next.length)]);
       setViews([NO_ZOOM, NO_ZOOM]);
@@ -88,6 +87,30 @@ function Index() {
       setStage("start");
     }
   }
+
+  function pick(e: ChangeEvent<HTMLInputElement>) {
+    const input = e.currentTarget;
+    const files = Array.from(input.files ?? []);
+    input.value = ""; // so the same photos can be picked again
+    if (files.length > 0) void open(files);
+  }
+
+  // Photos sent from Android's Share menu arrive here instead of through the picker.
+  const openShared = useRef(open);
+  openShared.current = open;
+  useEffect(() => {
+    void registerShareWorker();
+    if (!openedByShare()) return;
+    setStage("loading");
+    void takeSharedPhotos().then((files) => {
+      if (files.length > 0) {
+        void openShared.current(files);
+        return;
+      }
+      setNotice("The shared photos did not arrive. Share them again, or choose them here.");
+      setStage("start");
+    });
+  }, []);
 
   function reset() {
     releaseShots(shots);
@@ -143,13 +166,7 @@ function Index() {
             ) : (
               <label className="flex h-12 w-full cursor-pointer items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground focus-within:ring-3 focus-within:ring-ring">
                 Choose photos
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => void pick(e)}
-                />
+                <input type="file" accept="image/*" multiple className="sr-only" onChange={pick} />
               </label>
             )}
             {notice && (

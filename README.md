@@ -13,6 +13,7 @@ on Android Chrome.
    **Add to Home screen** → **Install**.
 2. Tap **Choose photos** and pick 2 or more photos of the same moment, straight from Google
    Photos. The batch you pick is the group; there is no automatic grouping.
+   Or start in Google Photos: see **Share from Google Photos** below.
 3. Two photos face each other, oldest first. **Tap the better one**: it stays and meets the next
    photo. **Keep both** when you cannot choose. **Undo** steps back. Pinch to zoom; with **Zoom
    together** on, both photos zoom and move as one.
@@ -25,6 +26,27 @@ on Android Chrome.
 
 Keeper never changes or deletes your photos, and it stores nothing: closing the page ends the
 session.
+
+### Share from Google Photos
+
+Once Keeper is installed from a hosted copy, it appears in Android's Share menu.
+
+1. In Google Photos, long-press a photo and select the rest of the batch.
+2. Tap **Share**, then **Keeper** (under **More** if it is not in the first row).
+3. Keeper opens with those photos already facing each other.
+
+The photos are handed over on your phone; nothing is uploaded. Two things to know:
+
+- Keeper only joins the Share menu when it is **installed** (not just opened in Chrome). If you
+  installed it before this feature existed, remove it from the home screen and install it again.
+- It does not work in a Lovable preview link, only on a hosted copy such as GitHub Pages.
+
+**Testing the return to Google Photos.** Sharing does not delete anything, so you still go back
+to Google Photos to delete. What is not known yet is whether Google Photos keeps your batch
+selected. To find out: share 3 or 4 photos to Keeper, finish and confirm, then press Android's
+**Back** button (or switch apps) to return to Google Photos, and note whether the photos are
+still ticked and whether you land on the same moment. If they are still ticked, untick the
+keepers and delete the rest; if not, use the positions and times on Keeper's last screen.
 
 ### Why there are no links to Google Photos
 
@@ -66,6 +88,9 @@ hosted; any static host works.
 
 - **Order:** [exifr](https://github.com/MikeKovarik/exifr) reads the date taken from each
   photo, in the browser, and photos are sorted by it.
+- **Sharing:** the manifest's `share_target` posts the photos to `share-target`. A tiny service
+  worker (`public/share-target.js`, loaded by the generated `sw.js`) answers that post, since a
+  static host cannot, and passes the photos to the page in memory. It caches nothing.
 - **Code:** `src/lib/keeper/` holds the picking and timeline rules, `src/routes/index.tsx` the
   screens, `src/components/keeper/ZoomPane.tsx` the zoomable photo, and `src/lib/probe/` with
   `src/components/keeper/PhotoTest.tsx` the test page.

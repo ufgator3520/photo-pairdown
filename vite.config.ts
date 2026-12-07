@@ -8,12 +8,34 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { VitePWA } from "vite-plugin-pwa";
 
 // BASE_PATH lets a fork serve the app from a sub-folder (GitHub Pages: "/<repo-name>/").
 const base = process.env["BASE_PATH"] ?? "/";
 
 export default defineConfig({
-  vite: { base },
+  vite: {
+    base,
+    plugins: [
+      // A worker that caches nothing: it only loads public/share-target.js, which receives
+      // photos from Android's Share menu. Registered by src/lib/pwa/register.ts alone.
+      VitePWA({
+        outDir: "dist/client",
+        filename: "sw.js",
+        manifest: false,
+        injectRegister: null,
+        registerType: "autoUpdate",
+        devOptions: { enabled: false },
+        workbox: {
+          globPatterns: [],
+          // The generator refuses to write a worker with no rule at all; this one caches nothing.
+          runtimeCaching: [{ urlPattern: /manifest\.webmanifest$/, handler: "NetworkOnly" }],
+          navigateFallback: null,
+          importScripts: ["share-target.js"],
+        },
+      }),
+    ],
+  },
   tanstackStart: {
     // The app is one static page with no server work, so it is prerendered to plain HTML.
     pages: [{ path: "/" }],

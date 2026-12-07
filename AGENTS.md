@@ -35,7 +35,8 @@ use the editor.
   calls. Why: it must run from GitHub Pages and any fork.
 - `/` is prerendered (vite.config.ts) and every public URL is built from
   `import.meta.env.BASE_URL` or is relative. Why: forks are served from `/<repo-name>/`.
-- Photos come only from a file input; metadata is read with `exifr`, imported with
+- Photos come from a file input or from Android's Share menu (both end in the same `open(files)`
+  in `src/routes/index.tsx`); metadata is read with `exifr`, imported with
   `await import()` inside the function that uses it. Why: keep it out of prerender.
 - Picking and timeline rules live in `src/lib/keeper/` (`game.ts`, `timeline.ts`) and the test
   page's metadata rules in `src/lib/probe/photo-meta.ts`; these stay free of browser APIs and are
@@ -46,7 +47,11 @@ use the editor.
 - Lists show the small copies made in `src/lib/keeper/load.ts`; only the two compared photos use
   the full files. Why: a dozen 10 MB photos decoded at once can crash a phone browser.
 - A session is held in memory only; nothing is stored. Why: no persistence has been asked for.
-- Installability is manifest-only (`public/manifest.webmanifest`); no service worker.
-  Why: offline use has not been asked for.
+- The only service worker is the generated `sw.js` (vite-plugin-pwa `generateSW` in
+  vite.config.ts) that loads `public/share-target.js`; it caches nothing and is registered only by
+  `src/lib/pwa/register.ts`, never in dev, an iframe or a Lovable preview. Why: a static host
+  cannot answer the Share menu's form post, and offline use has not been asked for.
+- Shared photos pass from the worker to the page by message, held in memory, never in a cache or
+  IndexedDB. Why: nothing is stored.
 - No analytics, remote fonts or third-party requests. Why: nothing about the user's photos
   leaves the device.
