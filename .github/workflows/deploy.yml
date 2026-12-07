@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run test
@@ -28,6 +29,15 @@ jobs:
       - run: bun run build
         env:
           BASE_PATH: ${{ endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}
+      # A successful build without this file would deploy an empty site that returns 404.
+      - name: Verify the static home page
+        run: |
+          if [ ! -s dist/client/index.html ]; then
+            echo "The build did not produce dist/client/index.html."
+            ls -la dist dist/client
+            exit 1
+          fi
+          du -sh dist/client
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/client
