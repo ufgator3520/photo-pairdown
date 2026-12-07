@@ -81,16 +81,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Best Shot" },
+      { title: "Keeper" },
       {
         name: "description",
-        content: "Pick the best shot among near-duplicate photos from a Google Takeout export.",
+        content: "Pick the keepers from a batch of near-duplicate photos.",
       },
       { name: "theme-color", content: "#0f1012" },
-      { property: "og:title", content: "Best Shot" },
+      { property: "og:title", content: "Keeper" },
       {
         property: "og:description",
-        content: "Pick the best shot among near-duplicate photos from a Google Takeout export.",
+        content: "Pick the keepers from a batch of near-duplicate photos.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -1,47 +1,50 @@
-# Best Shot
+# Keeper
 
-Clean up near-duplicate photos from a Google Takeout export by choosing the best shot in each
-group. A mobile-first web app you can install on Android Chrome.
+Pick the keepers from a batch of near-duplicate photos. A mobile-first web app you can install
+on Android Chrome.
 
-- **Private.** Nothing is uploaded. Your zips are read on your phone, in your browser.
+- **Private.** Nothing is uploaded. Your photos are read on your phone, in your browser.
 - **No account.** No Google sign-in, no API keys, no backend. Fork it and host it yourself.
-- **Built for big exports.** Takeout zips of 2–4 GB are streamed from disk, never loaded whole
-  into memory.
+- **Simple.** You choose a handful of photos of the same moment; that batch is the group.
 
-## Status: Step 1, device test
+## Status: photo test page
 
-The app is being built in steps. Right now it is a small prototype that answers three questions
-on a real phone before the rest is built:
+The app is being built in steps. Right now it is a small test page that answers one question on
+a real phone before the rest is built: **does a photo picked from Google Photos carry anything
+that links back to the original?**
 
-| Test | What it does | What it tells you |
-| --- | --- | --- |
-| 1 · Takeout zip | Reads the zip's file list, then pulls 8 photos from across the file (including the one stored deepest), saves them to the browser's storage, reads them back and shows them. Optionally reads every byte of the zip. | Whether a multi-GB zip can be streamed without the browser crashing, how fast, and which photo types the browser can show. |
-| 2 · Google Photos links | Reads every JSON "sidecar" file in the zip. | How many photos have a time taken and a `photos.google.com` link, with example links to tap. |
-| 3 · Storage | Shows how much space the browser allows, then (on request) writes 256 MB, 1 GB or 4 GB to OPFS or IndexedDB and deletes it again. | Real storage limits on the device. |
+Pick photos and, for each file, the page shows:
 
-If a test crashes the browser, reopen the app: it shows what it was doing when it stopped.
+- file name, size, MIME type and last-modified date
+- date taken, camera and GPS position, when the photo holds them
+- whether any tag inside the file is a Google Photos link, and any other identifying tags
+- every property the browser exposes on the file, and every tag that was read (also logged to
+  the browser console)
+- a link that searches Google Photos for the file name, to try by hand
 
-**Copy report** puts the results on your clipboard as plain text. The report holds counts and
-timings only: no file names and no photo links.
+There are two pick buttons, because Android can hand over different file names and details
+depending on the picker: **Choose photos** opens the photo picker, **Choose with the file
+browser instead** opens the file browser.
+
+**Copy report** puts the results on your clipboard as plain text. It includes file names and
+tags; location is given only as present or absent.
 
 ### Planned (not built yet)
 
-- Group photos taken within a few seconds of each other.
-- Compare two photos side by side, tap the winner, pinch to zoom (optionally in sync).
-- Summary of everything kept, a final confirm, then a list of links to the rejected photos in
-  Google Photos so you can delete them there yourself.
+- Two photos side by side: tap the winner, the winner faces the next photo. More than one keeper
+  is allowed.
+- A final review and confirm; nothing counts as rejected before that.
+- The rejected photos as a list: Google Photos links if the test shows they are possible,
+  otherwise thumbnails and file names so you can find and delete them yourself.
+
+The app never changes or deletes your photos.
 
 ## How to use it
 
-1. Export your library at [takeout.google.com](https://takeout.google.com): choose **Google
-   Photos** only, file type **.zip**. Download the zip parts to your phone.
-2. Open the app in Chrome on Android. To install it, open Chrome's menu and choose
+1. Open the app in Chrome on Android. To install it, open Chrome's menu and choose
    **Add to Home screen** → **Install**.
-3. Tap **Choose zip files**, pick one or more parts, then **Run zip test**.
-4. Run the storage tests if you like, then **Copy report**.
-
-The app can only delete what it stored itself. It never changes your zips or your Google Photos
-library.
+2. Tap **Choose photos** and pick a few photos.
+3. Read the results, then **Copy report** if you want to share them.
 
 ## Host your own copy on GitHub Pages
 
@@ -69,18 +72,14 @@ hosted; any static host works.
 
 ## How it works
 
-- **Zip reading:** [zip.js](https://gildas-lormeau.github.io/zip.js/) with `BlobReader`. The
-  browser hands the app a reference to the file; zip.js asks for small byte ranges as needed.
-- **Sidecars:** Takeout puts a JSON file next to each photo (`IMG.jpg.json` or
-  `IMG.jpg.supplemental-metadata.json`, sometimes cut short). The app reads `photoTakenTime` and
-  `url` from it.
-- **Cache:** extracted photos go to the Origin Private File System (OPFS), storage that only
-  this site can see.
-- **Code:** `src/lib/probe/` holds the tests, `src/routes/index.tsx` the screen.
+- **Photo details:** [exifr](https://github.com/MikeKovarik/exifr) reads EXIF, GPS, XMP and IPTC
+  tags from the picked file, in the browser.
+- **Code:** `src/lib/probe/` holds the reading and report logic, `src/routes/index.tsx` the
+  screen.
 
 ## Limits to know about
 
 - Tested target is Chrome on Android. Other browsers may work but are not the goal.
-- HEIC photos usually cannot be shown by Chrome; the zip test reports this.
-- Videos are counted and otherwise ignored.
+- HEIC photos usually cannot be previewed by Chrome; their details are still read.
+- Android's photo picker may remove the location from photos before the app sees them.
 - The installed app needs a connection to open: it does not work offline yet.

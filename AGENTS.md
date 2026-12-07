@@ -35,11 +35,11 @@ use the editor.
   calls. Why: it must run from GitHub Pages and any fork.
 - `/` is prerendered (vite.config.ts) and every public URL is built from
   `import.meta.env.BASE_URL` or is relative. Why: forks are served from `/<repo-name>/`.
-- Zips are read only through zip.js `BlobReader`, imported with `await import()` inside the
-  function that uses it. Why: never hold a multi-GB zip in memory, and keep it out of prerender.
-- Zip, sidecar and storage logic lives in `src/lib/probe/`; `sidecar.ts` stays free of browser
-  APIs so it is unit-tested in `src/test/`. Why: the screen stays thin and the parsing rules
-  stay checkable.
+- Photos come only from a file input; metadata is read with `exifr`, imported with
+  `await import()` inside the function that uses it. Why: keep it out of prerender.
+- File and metadata logic lives in `src/lib/probe/`; `photo-meta.ts` stays free of browser APIs
+  so it is unit-tested in `src/test/`. Why: the screen stays thin and the parsing rules stay
+  checkable.
 - Installability is manifest-only (`public/manifest.webmanifest`); no service worker.
   Why: offline use has not been asked for.
 - No analytics, remote fonts or third-party requests. Why: nothing about the user's photos

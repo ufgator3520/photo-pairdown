@@ -1,7 +1,7 @@
 {
-  "name": "Best Shot",
-  "short_name": "Best Shot",
-  "description": "Pick the best shot among near-duplicate photos from a Google Takeout export.",
+  "name": "Keeper",
+  "short_name": "Keeper",
+  "description": "Pick the keepers from a batch of near-duplicate photos.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
