@@ -8,6 +8,8 @@ export interface Shot {
   thumb: string;
   taken: string | null;
   landscape: boolean;
+  /** File size in bytes, for the space-saved total. */
+  size: number;
 }
 
 async function small(file: File): Promise<{ thumb: string; landscape: boolean } | null> {
@@ -54,6 +56,7 @@ export async function loadShots(files: File[]): Promise<Shot[]> {
       thumb: preview?.thumb ?? url,
       taken,
       landscape: preview?.landscape ?? false,
+      size: file.size,
     });
   }
   return sortByTaken(shots);

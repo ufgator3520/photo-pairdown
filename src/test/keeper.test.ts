@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { choose, start } from "@/lib/keeper/game";
+import { deleted, formatBytes, parseLog, totals } from "@/lib/keeper/stats";
 import {
   formatTaken,
   googlePhotosSearch,
@@ -90,5 +91,42 @@ describe("timeline order", () => {
   it("does not invent a Google Photos search when the date is missing", () => {
     expect(googlePhotosSearch(null)).toBeNull();
     expect(googlePhotosSearch("not a date")).toBeNull();
+  });
+});
+
+describe("cleanup stats", () => {
+  const log = [
+    { at: new Date(2026, 10, 30, 23, 0).toISOString(), photos: 4, bytes: 40 * 1024 * 1024 },
+    { at: new Date(2026, 11, 1, 0, 30).toISOString(), photos: 3, bytes: 30 * 1024 * 1024 },
+    { at: new Date(2026, 11, 7, 12, 0).toISOString(), photos: 2, bytes: 20 * 1024 * 1024 },
+    { at: new Date(2025, 11, 7, 12, 0).toISOString(), photos: 1, bytes: 10 * 1024 * 1024 },
+  ];
+
+  it("counts this month separately from lifetime", () => {
+    const { month, lifetime } = totals(log, new Date(2026, 11, 8));
+    expect(month).toEqual({ photos: 5, bytes: 50 * 1024 * 1024 });
+    expect(lifetime).toEqual({ photos: 10, bytes: 100 * 1024 * 1024 });
+  });
+
+  it("counts only the photos not kept, with their sizes", () => {
+    expect(deleted([false, true, false], [100, 200, 300])).toEqual({ photos: 2, bytes: 400 });
+    expect(deleted([true, true], [100, 200])).toEqual({ photos: 0, bytes: 0 });
+  });
+
+  it("ignores a damaged saved record instead of failing", () => {
+    expect(parseLog(null)).toEqual([]);
+    expect(parseLog("not json")).toEqual([]);
+    expect(
+      parseLog(
+        JSON.stringify([{ at: "2026-12-07T10:00:00.000Z", photos: 2, bytes: 5 }, { photos: "x" }]),
+      ),
+    ).toEqual([{ at: "2026-12-07T10:00:00.000Z", photos: 2, bytes: 5 }]);
+  });
+
+  it("writes space saved in MB and GB", () => {
+    expect(formatBytes(0)).toBe("0 MB");
+    expect(formatBytes(9.5 * 1024 * 1024)).toBe("9.5 MB");
+    expect(formatBytes(250 * 1024 * 1024)).toBe("250 MB");
+    expect(formatBytes(1.5 * 1024 * 1024 * 1024)).toBe("1.50 GB");
   });
 });

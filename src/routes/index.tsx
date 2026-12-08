@@ -5,6 +5,8 @@ import { PhotoTest } from "@/components/keeper/PhotoTest";
 import { NO_ZOOM, ZoomPane, type View } from "@/components/keeper/ZoomPane";
 import { choose, start, type Choice, type Game } from "@/lib/keeper/game";
 import { loadShots, releaseShots, type Shot } from "@/lib/keeper/load";
+import { deleted, formatBytes, totals, type Cleanup, type Tally } from "@/lib/keeper/stats";
+import { addCleanup, readCleanups } from "@/lib/keeper/stats-store";
 import { registerShareWorker } from "@/lib/pwa/register";
 import { openedByShare, takeSharedPhotos } from "@/lib/pwa/shared-photos";
 import {
@@ -32,7 +34,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Stage = "test" | "start" | "loading" | "compare" | "review" | "done";
+type Stage = "test" | "start" | "loading" | "compare" | "review" | "done" | "stats";
 
 function Action({
   children,
@@ -60,6 +62,28 @@ function Page({ children }: { children: ReactNode }) {
   return <main className="mx-auto min-h-dvh max-w-xl px-5 pt-10 pb-10">{children}</main>;
 }
 
+function Figures({ title, tally }: { title: string; tally: Tally }) {
+  return (
+    <section className="rounded-lg bg-card p-5">
+      <h2 className="text-sm text-muted-foreground">{title}</h2>
+      <dl className="mt-4 grid grid-cols-2 gap-4">
+        <div>
+          <dd className="text-3xl font-semibold tracking-tight tabular-nums">{tally.photos}</dd>
+          <dt className="mt-1 text-sm text-muted-foreground">
+            {tally.photos === 1 ? "photo deleted" : "photos deleted"}
+          </dt>
+        </div>
+        <div>
+          <dd className="text-3xl font-semibold tracking-tight tabular-nums">
+            {formatBytes(tally.bytes)}
+          </dd>
+          <dt className="mt-1 text-sm text-muted-foreground">space saved</dt>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 function Index() {
   const [stage, setStage] = useState<Stage>("start");
   const [shots, setShots] = useState<Shot[]>([]);
@@ -68,6 +92,8 @@ function Index() {
   const [views, setViews] = useState<[View, View]>([NO_ZOOM, NO_ZOOM]);
   const [together, setTogether] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [log, setLog] = useState<Cleanup[]>([]);
+  const [unsaved, setUnsaved] = useState(false);
   const live = useRef<Shot[]>([]);
   live.current = shots;
 
@@ -125,6 +151,34 @@ function Index() {
     setStage("start");
   }
 
+  function showStats() {
+    setLog(readCleanups());
+    setUnsaved(false);
+    setStage("stats");
+  }
+
+  // The batch is counted only here, once the user says the photos are really gone,
+  // and then cleared so it cannot be counted twice.
+  function confirmDeleted() {
+    const tally = deleted(
+      keep,
+      shots.map((s) => s.size),
+    );
+    if (tally.photos > 0) {
+      const result = addCleanup(tally, new Date());
+      setLog(result.log);
+      setUnsaved(!result.saved);
+    } else {
+      setLog(readCleanups());
+      setUnsaved(false);
+    }
+    releaseShots(shots);
+    setShots([]);
+    setHistory([]);
+    setKeep([]);
+    setStage("stats");
+  }
+
   const game = history.at(-1);
 
   function decide(choice: Choice) {
@@ -152,6 +206,35 @@ function Index() {
     });
 
   if (stage === "test") return <PhotoTest onBack={() => setStage("start")} />;
+
+  if (stage === "stats") {
+    const now = new Date();
+    const { month, lifetime } = totals(log, now);
+    return (
+      <Page>
+        <h1 className="text-3xl font-semibold tracking-tight">Your cleanup</h1>
+        <div className="mt-6 space-y-3">
+          <Figures
+            title={now.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+            tally={month}
+          />
+          <Figures title="Lifetime" tally={lifetime} />
+        </div>
+        {unsaved && (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            This browser would not save your stats, so this batch will not be remembered.
+          </p>
+        )}
+        <p className="mt-4 text-sm text-muted-foreground">
+          Counted when you confirm a batch is deleted, from the size of the photos you picked.
+          Saved on this device only.
+        </p>
+        <div className="mt-6">
+          <Action onClick={() => setStage("start")}>New batch</Action>
+        </div>
+      </Page>
+    );
+  }
 
   if (stage === "start" || stage === "loading") {
     return (
@@ -185,13 +268,22 @@ function Index() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setStage("test")}
-          className="text-xs text-muted-foreground underline underline-offset-4"
-        >
-          Photo test page
-        </button>
+        <div className="flex gap-5">
+          <button
+            type="button"
+            onClick={showStats}
+            className="text-xs text-muted-foreground underline underline-offset-4"
+          >
+            Your stats
+          </button>
+          <button
+            type="button"
+            onClick={() => setStage("test")}
+            className="text-xs text-muted-foreground underline underline-offset-4"
+          >
+            Photo test page
+          </button>
+        </div>
       </Page>
     );
   }
@@ -313,6 +405,7 @@ function Index() {
   const newest = shots.at(-1);
   const day = formatTaken(newest?.taken ?? null)?.date;
   const photoSearch = googlePhotosSearch(newest?.taken ?? null);
+  const toDelete = shots.length - kept;
   return (
     <Page>
       <h1 className="text-3xl font-semibold tracking-tight text-balance">{instruction(keep)}</h1>
@@ -373,6 +466,9 @@ function Index() {
         Keeper has not deleted anything. Delete these in Google Photos yourself.
       </p>
       <div className="mt-6 space-y-2">
+        <Action onClick={confirmDeleted}>
+          {toDelete > 0 ? "I\u2019ve deleted them" : "Done"}
+        </Action>
         <Action quiet onClick={() => setStage("review")}>
           Change choices
         </Action>

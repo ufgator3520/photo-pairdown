@@ -24,9 +24,13 @@ on Android Chrome.
    each one is listed with its thumbnail and the time it was taken. Tap **Find … in Google
    Photos** to search for the batch's date, then long-press the first photo marked Delete, tap
    the others and delete them yourself.
+6. Back in Keeper, tap **I've deleted them**. That adds the batch to your stats: photos deleted
+   and space saved, for this month and for all time. **Your stats** on the start screen shows
+   them any time.
 
-Keeper never changes or deletes your photos, and it stores nothing: closing the page ends the
-session.
+Keeper never changes or deletes your photos, and it keeps none of them: closing the page ends
+the session. The only thing saved is your stats (a date, a photo count and a size per batch), in
+this browser on this device. Clearing the site's data or switching phones starts them again.
 
 ### Share from Google Photos
 
@@ -92,7 +96,10 @@ hosted; any static host works.
 - **Sharing:** the manifest's `share_target` posts the photos to `share-target`. A tiny service
   worker (`public/share-target.js`, loaded by the generated `sw.js`) answers that post, since a
   static host cannot, and passes the photos to the page in memory. It caches nothing.
-- **Code:** `src/lib/keeper/` holds the picking and timeline rules, `src/routes/index.tsx` the
+- **Stats:** each confirmed batch is added to `localStorage` by `src/lib/keeper/stats-store.ts`.
+  Space saved is the size of the files Keeper was given, which can differ a little from what
+  Google Photos frees.
+- **Code:** `src/lib/keeper/` holds the picking, timeline and stats rules, `src/routes/index.tsx` the
   screens, `src/components/keeper/ZoomPane.tsx` the zoomable photo, and `src/lib/probe/` with
   `src/components/keeper/PhotoTest.tsx` the test page.
 

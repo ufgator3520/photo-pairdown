@@ -46,7 +46,10 @@ use the editor.
   prerendered files.
 - Lists show the small copies made in `src/lib/keeper/load.ts`; only the two compared photos use
   the full files. Why: a dozen 10 MB photos decoded at once can crash a phone browser.
-- A session is held in memory only; nothing is stored. Why: no persistence has been asked for.
+- A session's photos are held in memory only. The one thing saved is the cleanup record (date,
+  photo count, bytes per confirmed batch) in localStorage, read and written only through
+  `src/lib/keeper/stats-store.ts` from event handlers; its rules are in `stats.ts`. Why: stats
+  must survive visits, but there is no backend and nothing about the photos may be kept.
 - The only service worker is the generated `sw.js` (vite-plugin-pwa `generateSW` in
   vite.config.ts) that loads `public/share-target.js`; it caches nothing and is registered only by
   `src/lib/pwa/register.ts`, never in dev, an iframe or a Lovable preview. Why: a static host
