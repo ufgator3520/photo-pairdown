@@ -63,3 +63,15 @@ export function earnedBadges(lifetime: Tally): Badge[] {
 export function newlyEarnedBadges(before: Tally, after: Tally): Badge[] {
   return earnedBadges(after).filter((badge) => before[badge.track] < badge.threshold);
 }
+
+/** Only the current badge and the next threshold are shown; future names stay hidden. */
+export function badgeProgress(
+  lifetime: Tally,
+  track: Badge["track"],
+): { current: Badge | null; next: Badge | null } {
+  const badges = BADGES.filter((badge) => badge.track === track);
+  return {
+    current: badges.filter((badge) => lifetime[track] >= badge.threshold).at(-1) ?? null,
+    next: badges.find((badge) => lifetime[track] < badge.threshold) ?? null,
+  };
+}

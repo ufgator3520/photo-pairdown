@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { earnedBadges, newlyEarnedBadges } from "@/lib/keeper/badges";
+import { badgeProgress, earnedBadges, newlyEarnedBadges } from "@/lib/keeper/badges";
 import { totals } from "@/lib/keeper/stats";
 
 describe("lifetime badges", () => {
@@ -57,5 +57,27 @@ describe("lifetime badges", () => {
         { photos: 21, bytes: 101 * 1024 ** 2 },
       ),
     ).toEqual([]);
+  });
+
+  it("shows only the highest earned badge and the next photo threshold", () => {
+    expect(badgeProgress({ photos: 0, bytes: 0 }, "photos")).toMatchObject({
+      current: null,
+      next: { id: "recycler", threshold: 1 },
+    });
+    expect(badgeProgress({ photos: 20, bytes: 0 }, "photos")).toMatchObject({
+      current: { id: "collector", threshold: 20 },
+      next: { id: "incinerator", threshold: 100 },
+    });
+    expect(badgeProgress({ photos: 100, bytes: 0 }, "photos")).toMatchObject({
+      current: { id: "incinerator", threshold: 100 },
+      next: null,
+    });
+  });
+
+  it("keeps the next space threshold independent of the photo track", () => {
+    expect(badgeProgress({ photos: 100, bytes: 100 * 1024 ** 2 }, "bytes")).toMatchObject({
+      current: { id: "saver", threshold: 100 * 1024 ** 2 },
+      next: { id: "mega", threshold: 500 * 1024 ** 2 },
+    });
   });
 });

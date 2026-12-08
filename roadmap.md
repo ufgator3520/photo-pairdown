@@ -1,4 +1,5 @@
-# Lifetime badges
-- [x] Add the two lifetime badge tracks and threshold tests.
-- [x] Show earned badges and next milestones on the stats screen.
-- [x] Verify confirmation, saved stats, and phone-size layout.
+# Focused achievements
+
+- [x] Replace the badge grid with one current badge per lifetime track.
+- [x] Show only the next unlock threshold and celebrate newly earned badges.
+- [x] Verify milestone thresholds, confirmation flow, and phone-size layout.
