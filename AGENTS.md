@@ -58,3 +58,5 @@ use the editor.
   IndexedDB. Why: nothing is stored.
 - No analytics, remote fonts or third-party requests. Why: nothing about the user's photos
   leaves the device.
+- Lifetime badge rules are browser-free in `src/lib/keeper/badges.ts` and derive from cleanup
+  totals, with no separate saved badge state. Why: existing records earn badges automatically.

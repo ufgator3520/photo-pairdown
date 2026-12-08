@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { PhotoTest } from "@/components/keeper/PhotoTest";
+import { LifetimeBadges } from "@/components/keeper/LifetimeBadges";
+import { newlyEarnedBadges, type Badge } from "@/lib/keeper/badges";
 import { NO_ZOOM, ZoomPane, type View } from "@/components/keeper/ZoomPane";
 import { choose, start, type Choice, type Game } from "@/lib/keeper/game";
 import { loadShots, releaseShots, type Shot } from "@/lib/keeper/load";
@@ -94,6 +96,7 @@ function Index() {
   const [notice, setNotice] = useState<string | null>(null);
   const [log, setLog] = useState<Cleanup[]>([]);
   const [unsaved, setUnsaved] = useState(false);
+  const [newBadges, setNewBadges] = useState<Badge[]>([]);
   const live = useRef<Shot[]>([]);
   live.current = shots;
 
@@ -154,6 +157,7 @@ function Index() {
   function showStats() {
     setLog(readCleanups());
     setUnsaved(false);
+    setNewBadges([]);
     setStage("stats");
   }
 
@@ -166,11 +170,15 @@ function Index() {
     );
     if (tally.photos > 0) {
       const result = addCleanup(tally, new Date());
+      const before = totals(result.log.slice(0, -1), new Date()).lifetime;
+      const after = totals(result.log, new Date()).lifetime;
+      setNewBadges(newlyEarnedBadges(before, after));
       setLog(result.log);
       setUnsaved(!result.saved);
     } else {
       setLog(readCleanups());
       setUnsaved(false);
+      setNewBadges([]);
     }
     releaseShots(shots);
     setShots([]);
@@ -226,9 +234,10 @@ function Index() {
           </p>
         )}
         <p className="mt-4 text-sm text-muted-foreground">
-          Counted when you confirm a batch is deleted, from the size of the photos you picked.
-          Saved on this device only.
+          Counted when you confirm a batch is deleted, from the size of the photos you picked. Saved
+          on this device only.
         </p>
+        <LifetimeBadges lifetime={lifetime} newlyEarned={newBadges} />
         <div className="mt-6">
           <Action onClick={() => setStage("start")}>New batch</Action>
         </div>
@@ -424,14 +433,14 @@ function Index() {
               Find {day} in Google Photos
             </a>
             <p className="mt-3 text-sm text-muted-foreground">
-              Opens photos from that date in Chrome. Long-press the first photo marked Delete
-              below, tap the others, then tap Delete.
+              Opens photos from that date in Chrome. Long-press the first photo marked Delete below,
+              tap the others, then tap Delete.
             </p>
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            These photos have no readable date. Open Google Photos yourself and match the
-            thumbnails below.
+            These photos have no readable date. Open Google Photos yourself and match the thumbnails
+            below.
           </p>
         )}
       </div>
@@ -466,9 +475,7 @@ function Index() {
         Keeper has not deleted anything. Delete these in Google Photos yourself.
       </p>
       <div className="mt-6 space-y-2">
-        <Action onClick={confirmDeleted}>
-          {toDelete > 0 ? "I\u2019ve deleted them" : "Done"}
-        </Action>
+        <Action onClick={confirmDeleted}>{toDelete > 0 ? "I\u2019ve deleted them" : "Done"}</Action>
         <Action quiet onClick={() => setStage("review")}>
           Change choices
         </Action>
